@@ -53,7 +53,7 @@ public abstract class ClientSideObject : NetworkedObject
             writer.WriteVector3(position);
             writer.WriteQuaternion(rotation);
             writer.WriteVector3(scale);
-            writer.WriteByte(30);
+            writer.WriteByte(source.movementSmoothing);
             writer.WriteBool(isStatic);   
         }
 
@@ -63,7 +63,7 @@ public abstract class ClientSideObject : NetworkedObject
         {
             uint parentId;
             if (AegisAPI.UseGameParenting)
-                parentId = GetParentNetId(parent);
+                parentId = parent != null ? GetParentNetId(parent) : source.GetClientParentNetId();
             else
                 parentId = source.CullingParent is { NetID: not 0 } culling ? culling.NetID : 0;
 

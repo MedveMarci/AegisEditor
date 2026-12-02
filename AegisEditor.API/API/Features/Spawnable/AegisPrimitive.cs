@@ -3,6 +3,7 @@ using AegisEditor.API.Enum;
 using AegisEditor.API.Extensions;
 using AegisEditor.API.Features.Editor;
 using AegisEditor.API.Interfaces;
+using AegisEditor.API.Interfaces.Updates;
 using UnityEngine;
 
 namespace AegisEditor.API.Features.Spawnable;
@@ -10,7 +11,7 @@ namespace AegisEditor.API.Features.Spawnable;
 /// <summary>
 /// Primitive.
 /// </summary>
-public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheckUseless
+public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheckUseless, ITracked
 {
     private SpawnablePrimitive _primitiveType;
     private Color _lastColor;
@@ -58,6 +59,14 @@ public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheck
 
     [HideInInspector]
     public Collider ObjectCollider;
+
+    /// <summary>
+    /// Converts a color to what the client expects, HDR values are multiplied because the game clamps them.
+    /// </summary>
+    public static Color ToNetworkColor(Color color) =>
+        color.r <= 1 && color.g <= 1 && color.b <= 1
+            ? color
+            : new Color(color.r * 255f, color.g * 255f, color.b * 255f, color.a);
 
     /// <inheritdoc />
     public override void OnStart()
@@ -122,47 +131,27 @@ public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheck
     }
     
     /// <inheritdoc />
-    public override bool UpdateClient(List<(PropertyUpdate propertyName, object value)> value)
+    public void RegisterTracked()
     {
-        bool changed = base.UpdateClient(value);
+        if (IsParentOnly)
+            return;
 
-        if (Color != _lastColor)
-        {
-            if (Color.r <= 1 && Color.g <= 1 && Color.b <= 1)
-                value.Add((PropertyUpdate.PrimitiveColor, Color));
-            else
-                value.Add((PropertyUpdate.PrimitiveColor, new Color(Color.r * 255f, Color.g * 255f, Color.b * 255f, Color.a)));
-            _lastColor = Color;
-            changed = true;
-        }
+        Track(PropertyUpdate.PrimitiveColor, () => Color, c => ToNetworkColor(c), (a, b) => a == b);
+        Track(PropertyUpdate.PrimitiveType, () => PrimitiveType);
+        Track(PropertyUpdate.PrimitiveFlags, GetFlags, onChanged: _ => UpdateColliderLayer());
+    }
 
-        if (PrimitiveType != _primitiveType)
-        {
-            value.Add((PropertyUpdate.PrimitiveType, PrimitiveType));
-            _primitiveType = PrimitiveType;
-            changed = true;
-        }
+    private AegisPrimitiveFlags GetFlags()
+    {
+        AegisPrimitiveFlags flags = AegisPrimitiveFlags.None;
 
-        if (IsVisible != _lastVisibility || IsCollidable != _lastCollidable)
-        {
-            AegisPrimitiveFlags flags = AegisPrimitiveFlags.None;
+        if (IsVisible)
+            flags |= AegisPrimitiveFlags.Visible;
 
-            if (IsVisible)
-                flags |= AegisPrimitiveFlags.Visible;
+        if (IsCollidable)
+            flags |= AegisPrimitiveFlags.Collidable;
 
-            if (IsCollidable)
-                flags |= AegisPrimitiveFlags.Collidable;
-
-            value.Add((PropertyUpdate.PrimitiveFlags, flags));
-
-            _lastVisibility = IsVisible;
-            _lastCollidable = IsCollidable;
-
-            UpdateColliderLayer();
-            changed = true;
-        }
-
-        return changed;
+        return flags;
     }
 
     /// <inheritdoc />
@@ -194,14 +183,14 @@ public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheck
         ObjectCollider.hideFlags = HideFlags.HideInInspector;
     }
 
-/// <inheritdoc />
-protected override void OnDestroy()
-{
-    base.OnDestroy();
+    /// <inheritdoc />
+    protected override void OnDestroy()
+    {
+        base.OnDestroy();
 
-    if (!IsParentOnly)
-        MaterialCache.StopUsingColor(this);
-}
+        if (!IsParentOnly)
+            MaterialCache.StopUsingColor(this);
+    }
 
     /// <inheritdoc />
     public bool SpawnCollider(List<Collider> colliders)
@@ -226,7 +215,7 @@ protected override void OnDestroy()
     }
 
     /// <inheritdoc />
-    public bool ShouldSpawn() => !IsParentOnly && !IsVisible && !IsCollidable;
+    public bool IsUseless() => !IsParentOnly && !IsVisible && !IsCollidable;
 
     private void UpdateColliderLayer()
     {

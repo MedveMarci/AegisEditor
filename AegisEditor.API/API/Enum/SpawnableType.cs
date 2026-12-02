@@ -25,5 +25,6 @@ public enum SpawnableType : byte
     Hazard,
     Ragdoll,
     Spawnpoint,
-    Generator,
+    Generator,    
+    Particles
 }
