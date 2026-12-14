@@ -47,7 +47,6 @@ public enum SpawnableAssetType
     [AssetsName("Barbed Wire")]
     BarbedWire,
     
-    // TODO Move 
     [AssetsName("Landline Phone")]
     Phone,
     
