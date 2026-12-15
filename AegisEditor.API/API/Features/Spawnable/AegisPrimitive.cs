@@ -60,15 +60,7 @@ public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheck
 
     [HideInInspector]
     public Collider ObjectCollider;
-
-    /// <summary>
-    /// Converts a color to what the client expects, HDR values are multiplied because the game clamps them.
-    /// </summary>
-    public static Color ToNetworkColor(Color color) =>
-        color.r <= 1 && color.g <= 1 && color.b <= 1
-            ? color
-            : new Color(color.r * 255f, color.g * 255f, color.b * 255f, color.a);
-
+    
     /// <inheritdoc />
     public override void OnStart()
     {
@@ -137,7 +129,7 @@ public class AegisPrimitive : AegisSpawnable, ICollidable, INetworked, IPreCheck
         if (IsParentOnly)
             return;
 
-        Track(PropertyUpdate.PrimitiveColor, () => Color, c => ToNetworkColor(c), (a, b) => a == b);
+        Track(PropertyUpdate.PrimitiveColor, () => Color, c => c, (a, b) => a == b);
         Track(PropertyUpdate.PrimitiveType, () => PrimitiveType);
         Track(PropertyUpdate.PrimitiveFlags, GetFlags, onChanged: _ => UpdateColliderLayer());
     }

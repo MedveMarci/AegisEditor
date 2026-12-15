@@ -24,7 +24,7 @@ public class ClientSidePrimitive(AegisPrimitive source) : ClientSideObject(sourc
             (source.IsCollidable ? PrimitiveFlags.Collidable : PrimitiveFlags.None);
         
         writer.Write((int)source.PrimitiveType);
-        writer.Write(AegisPrimitive.ToNetworkColor(source.Color));
+        writer.Write(source.Color);
         writer.Write((byte)(primitiveFlags));
     }
 }
